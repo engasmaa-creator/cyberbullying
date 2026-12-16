@@ -1,20 +1,31 @@
 <!DOCTYPE html>
+<!--
+  index.html — الهيكل الأساسي للموقع.
+  الصفحة نفسها قصيرة عن قصد: هي ثلاث حاويات فارغة (هيدر، محتوى، فوتر)
+  والجافاسكريبت في app.js هو الذي يملأها بالمحتوى.
+  ترتيب الملفات في الأسفل مهم: بيانات الأنواع، ثم نصوص الصفحات، ثم التشغيل.
+-->
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>واعي | منصة التوعية والحماية من التنمر الإلكتروني</title>
   <meta name="description" content="منصة توعوية عن التنمر الإلكتروني: الأنواع، إرشادات التعامل، الحقوق الرقمية، ولوحة تحليلات. Cyberbullying awareness and protection platform.">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <!-- ملف التنسيقات: كل الألوان والأشكال -->
+  <link rel="stylesheet" href="styles.css?v=4">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%231d4e79'/%3E%3Cpath d='M24 9.8l9.9 3.9v8.8c0 6.9-4.2 12.6-9.9 15-5.7-2.4-9.9-8.1-9.9-15v-8.8L24 9.8z' fill='%23ffffff'/%3E%3Cpath d='M19.1 23.9l3.4 3.4 6.4-6.8' fill='none' stroke='%2312365c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='35.4' cy='12.6' r='4.4' fill='%237fa8c9'/%3E%3C/svg%3E">
 </head>
 <body>
+  <!-- هذه الحاويات الثلاث تبقى فارغة في الملف، ويملأها app.js -->
   <header class="site-header" id="site-header"></header>
   <main id="app"></main>
   <footer class="site-footer" id="site-footer"></footer>
 
-  <script src="data-types.js?v=3"></script>
-  <script src="data-pages.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <!-- 1) محتوى الأنواع الستة -->
+  <script src="data-types.js?v=4"></script>
+  <!-- 2) نصوص باقي الصفحات -->
+  <script src="data-pages.js?v=4"></script>
+  <!-- 3) التشغيل: يبني الصفحات ويربط الأزرار -->
+  <script src="app.js?v=4"></script>
 </body>
 </html>
