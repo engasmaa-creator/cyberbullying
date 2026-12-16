@@ -1,7 +1,3 @@
-/* ============================================================
-   CyberAware — router, renderers, charts, form, language toggle
-   ============================================================ */
-
 (function () {
   "use strict";
 
@@ -14,7 +10,8 @@
     if (THEMES.indexOf(savedTheme) >= 0) state.theme = savedTheme;
   } catch (e) {}
 
-  function applyTheme() {
+  // تطبيق اللون المختار: نقرأ اسم الثيم من ذاكرة المتصفح ونضعه على وسم html، فتتغيّر ألوان الموقع كلها.
+  function applySavedTheme() {
     document.documentElement.setAttribute("data-theme", state.theme);
   }
 
@@ -33,14 +30,18 @@
     }
   } catch (e) {}
 
-  function T() { return SITE[state.lang]; }
-  function types() { return TYPE_CONTENT[state.lang]; }
-  function typeById(id) {
-    var list = types();
+  // نصوص الواجهة باللغة الحالية (عربي أو إنجليزي) من ملف data-pages.js.
+  function getTexts() { return SITE[state.lang]; }
+  // بيانات الأنواع الستة باللغة الحالية من ملف data-types.js.
+  function getTypes() { return TYPE_CONTENT[state.lang]; }
+  // البحث عن نوع تنمر برقمه (مثل verbal) لبناء صفحته.
+  function getTypeById(id) {
+    var list = getTypes();
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
   }
-  function esc(s) {
+  // تحويل الرموز الخطرة في النص إلى رموز آمنة قبل عرضه في الصفحة، حماية من تنفيذ كود غريب.
+  function escapeHtml(text) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
@@ -62,11 +63,16 @@
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3.2 2"/></svg>',
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/></svg>'
   };
-  function icon(name) { return ICONS[name] || ICONS.chat; }
+  // إرجاع رسمة SVG صغيرة بالاسم المطلوب.
+  function getIcon(name) {
+    if (ICONS[name]) return ICONS[name];
+    return ICONS.chat;
+  }
 
   /* ---------- brand mark ---------- */
   var uid = 0;
-  function logoMark(cls) {
+  // رسم شعار الموقع (الدرع مع علامة الصح).
+  function drawLogo(cls) {
     uid++;
     var g = "lg" + uid;
     return '<svg class="logo-mark ' + (cls || "") + '" viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
@@ -80,7 +86,8 @@
   }
 
   /* ---------- hero illustration ---------- */
-  function heroArt() {
+  // رسم صورة الهاتف التي تظهر في أعلى الصفحة الرئيسية.
+  function drawHeroIllustration() {
     var label = state.lang === "ar" ? "رسم توضيحي: محادثة على الهاتف ودرع حماية" : "Illustration: a phone conversation and a shield";
     return '<svg class="hero-svg" viewBox="0 0 480 420" role="img" aria-label="' + label + '">' +
       '<defs>' +
@@ -118,58 +125,61 @@
   }
 
   /* ---------- header / footer ---------- */
-  function renderChrome() {
-    var t = T();
+  // بناء الهيدر والفوتر مرة واحدة: الشعار، قائمة الصفحات، زر اللغة، زر الألوان.
+  function renderHeaderAndFooter() {
+    var t = getTexts();
     var nav = t.nav;
-    var route = currentRoute();
+    var route = getCurrentRoute();
 
     var header = document.getElementById("site-header");
     header.innerHTML =
       '<div class="header-inner">' +
-        '<div class="brand" onclick="CyberAware.go(\'home\')" role="button" tabindex="0" aria-label="' + esc(t.siteName) + '">' +
-          logoMark() +
-          '<div class="brand-text"><div class="brand-name">' + esc(t.siteName) + '</div><div class="brand-tag">' + esc(t.siteTag) + '</div></div>' +
+        '<div class="brand" onclick="CyberAware.navigateTo(\'home\')" role="button" tabindex="0" aria-label="' + escapeHtml(t.siteName) + '">' +
+          drawLogo() +
+          '<div class="brand-text"><div class="brand-name">' + escapeHtml(t.siteName) + '</div><div class="brand-tag">' + escapeHtml(t.siteTag) + '</div></div>' +
         '</div>' +
         '<nav class="nav" aria-label="Main">' +
-          navLink("home", nav.home, route) +
-          navLink("types", nav.types, route) +
-          navLink("history", nav.history, route) +
-          navLink("guide", nav.guide, route) +
-          navLink("report", nav.report, route) +
-          navLink("rights", nav.rights, route) +
-          navLink("dashboard", nav.dashboard, route) +
+          buildNavLink("home", nav.home, route) +
+          buildNavLink("types", nav.types, route) +
+          buildNavLink("history", nav.history, route) +
+          buildNavLink("guide", nav.guide, route) +
+          buildNavLink("report", nav.report, route) +
+          buildNavLink("rights", nav.rights, route) +
+          buildNavLink("dashboard", nav.dashboard, route) +
         '</nav>' +
         '<div class="theme-wrap">' +
-          '<button class="theme-btn" onclick="CyberAware.toggleThemes(event)" aria-label="' + esc(t.themes.title) + '" aria-expanded="' + (state.themeOpen ? "true" : "false") + '">' +
-            '<span class="sw sw-' + state.theme + '"></span><span class="label">' + esc(t.themes.title) + '</span>' +
+          '<button class="theme-btn" onclick="CyberAware.toggleThemes(event)" aria-label="' + escapeHtml(t.themes.title) + '" aria-expanded="' + (state.themeOpen ? "true" : "false") + '">' +
+            '<span class="sw sw-' + state.theme + '"></span><span class="label">' + escapeHtml(t.themes.title) + '</span>' +
           '</button>' +
           '<div class="theme-menu' + (state.themeOpen ? " open" : "") + '" id="theme-menu">' +
-            '<div class="hint">' + esc(t.themes.hint) + '</div>' +
+            '<div class="hint">' + escapeHtml(t.themes.hint) + '</div>' +
             THEMES.map(function (k) {
               return '<button class="theme-opt' + (state.theme === k ? " active" : "") + '" onclick="CyberAware.setTheme(\'' + k + '\')">' +
-                '<span class="sw2 sw-' + k + '"></span>' + esc(t.themes[k]) + '</button>';
+                '<span class="sw2 sw-' + k + '"></span>' + escapeHtml(t.themes[k]) + '</button>';
             }).join("") +
           '</div>' +
         '</div>' +
-        '<button class="lang-btn" onclick="CyberAware.toggleLang()" aria-label="' + esc(t.langButton) + '">' + esc(t.langButton) + '</button>' +
+        '<button class="lang-btn" onclick="CyberAware.switchLanguage()" aria-label="' + escapeHtml(t.langButton) + '">' + escapeHtml(t.langButton) + '</button>' +
       '</div>';
 
     document.getElementById("site-footer").innerHTML =
       '<div class="wrap">' +
-        '<div class="footer-brand">' + logoMark("sm") + '<div><strong>' + esc(t.siteName) + '</strong><div class="footer-tag">' + esc(t.siteTag) + '</div></div></div>' +
-        '<div>' + esc(t.footer.line1) + '</div>' +
-        '<div class="hot">' + esc(t.footer.hotlines) + '</div>' +
-        '<div>' + esc(t.footer.line2) + '</div>' +
+        '<div class="footer-brand">' + drawLogo("sm") + '<div><strong>' + escapeHtml(t.siteName) + '</strong><div class="footer-tag">' + escapeHtml(t.siteTag) + '</div></div></div>' +
+        '<div>' + escapeHtml(t.footer.line1) + '</div>' +
+        '<div class="hot">' + escapeHtml(t.footer.hotlines) + '</div>' +
+        '<div>' + escapeHtml(t.footer.line2) + '</div>' +
       '</div>';
   }
 
-  function navLink(page, label, route) {
+  // بناء رابط واحد في قائمة التصفح، ونضيف عليه علامة الصفحة الحالية.
+  function buildNavLink(page, label, route) {
     var active = route.page === page || (page === "types" && route.page === "type") ? ' class="active"' : "";
-    return '<a href="#/' + page + '"' + active + '>' + esc(label) + '</a>';
+    return '<a href="#/' + page + '"' + active + '>' + escapeHtml(label) + '</a>';
   }
 
   /* ---------- routing ---------- */
-  function currentRoute() {
+  // قراءة العنوان الحالي من شريط العنوان لمعرفة أي صفحة نعرض.
+  function getCurrentRoute() {
     var h = (location.hash || "").replace(/^#\/?/, "");
     if (!h) return { page: "home" };
     var parts = h.split("/");
@@ -181,258 +191,271 @@
   }
 
   /* ---------- views ---------- */
-  function viewHome() {
-    var t = T();
+  // الصفحة الرئيسية: الهيرو، شريط الأرقام، قائمة الأنواع، وروابط الخطوة التالية.
+  function renderHomePage() {
+    var t = getTexts();
     var h = t.home;
-    var out = [];
+    var parts = [];
 
-    out.push('<div class="hero"><div class="wrap"><div class="hero-grid">');
-    out.push('<div class="hero-copy">');
-    out.push('<span class="badge"><span class="dotpulse"></span>' + esc(h.badge) + '</span>');
-    var headline = esc(h.title);
+    // الهيرو: الشعار، الجملة التعريفية، والزرّان الأساسيان
+    parts.push('<div class="hero"><div class="wrap"><div class="hero-grid">');
+    parts.push('<div class="hero-copy">');
+    parts.push('<span class="badge"><span class="dotpulse"></span>' + escapeHtml(h.badge) + '</span>');
+    var headline = escapeHtml(h.title);
     if (h.hl) {
-      var hl = esc(h.hl);
+      var hl = escapeHtml(h.hl);
       if (headline.indexOf(hl) >= 0) headline = headline.replace(hl, '<span class="hl">' + hl + '</span>');
     }
-    out.push('<h1>' + headline + '</h1>');
-    out.push('<p class="lead">' + esc(h.lead) + '</p>');
-    out.push('<div class="hero-actions">');
-    out.push('<a class="btn" href="#/types">' + esc(h.cta1) + '</a>');
-    out.push('<a class="btn btn-ghost" href="#/report">' + esc(h.cta2) + '</a>');
-    out.push('</div></div>');
-    out.push('<div class="hero-art">' + heroArt() + '</div>');
-    out.push('</div></div></div>');
+    parts.push('<h1>' + headline + '</h1>');
+    parts.push('<p class="lead">' + escapeHtml(h.lead) + '</p>');
+    parts.push('<div class="hero-actions">');
+    parts.push('<a class="btn" href="#/types">' + escapeHtml(h.cta1) + '</a>');
+    parts.push('<a class="btn btn-ghost" href="#/report">' + escapeHtml(h.cta2) + '</a>');
+    parts.push('</div></div>');
+    parts.push('<div class="hero-art">' + drawHeroIllustration() + '</div>');
+    parts.push('</div></div></div>');
 
-    out.push('<div class="wrap">');
+    parts.push('<div class="wrap">');
 
-    out.push('<div class="stat-band">');
+    // شريط الأرقام الثلاثة، وتحت كل رقم مصدره
+    parts.push('<div class="stat-band">');
     h.stats.forEach(function (s) {
-      out.push('<div class="stat"><div class="num">' + esc(s.value) + '</div><div class="lbl">' + esc(s.label) + '</div>' +
-        (s.src ? '<div class="stat-src">' + esc(s.src) + '</div>' : '') + '</div>');
+      parts.push('<div class="stat"><div class="num">' + escapeHtml(s.value) + '</div><div class="lbl">' + escapeHtml(s.label) + '</div>' +
+        (s.src ? '<div class="stat-src">' + escapeHtml(s.src) + '</div>' : '') + '</div>');
     });
-    out.push('</div>');
+    parts.push('</div>');
 
-    out.push('<section class="block types-ledger-block">');
-    out.push('<div class="ledger-head"><h2 class="section-title"><span class="bar"></span>' + esc(h.typesTitle) + '</h2>');
-    out.push('<p class="section-lead">' + esc(h.typesLead) + '</p></div>');
-    out.push('<div class="types-ledger">');
-    types().forEach(function (ty, i) {
-      out.push(typeRow(ty, i));
+    // جدول الأنواع الستة: رقم، أيقونة، اسم، جملة قصيرة
+    parts.push('<section class="block types-ledger-block">');
+    parts.push('<div class="ledger-head"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(h.typesTitle) + '</h2>');
+    parts.push('<p class="section-lead">' + escapeHtml(h.typesLead) + '</p></div>');
+    parts.push('<div class="types-ledger">');
+    getTypes().forEach(function (ty, i) {
+      parts.push(buildTypeRow(ty, i));
     });
-    out.push('</div></section>');
+    parts.push('</div></section>');
 
-    out.push('<section class="block">');
-    out.push('<h2 class="section-title"><span class="bar"></span>' + esc(h.sectionsTitle) + '</h2>');
-    out.push('<div class="index-list">');
+    parts.push('<section class="block">');
+    parts.push('<h2 class="section-title"><span class="bar"></span>' + escapeHtml(h.sectionsTitle) + '</h2>');
+    parts.push('<div class="index-list">');
     var secIcons = { types: "users", history: "book", guide: "shield-check", report: "flag", rights: "speech", dashboard: "database" };
     h.sections.forEach(function (s, si) {
-      out.push('<a class="index-row" href="#/' + s.page + '">' +
+      parts.push('<a class="index-row" href="#/' + s.page + '">' +
         '<span class="idx-n">' + ("0" + (si + 1)).slice(-2) + '</span>' +
-        '<span class="idx-body"><h3>' + esc(s.title) + '</h3><p>' + esc(s.text) + '</p></span>' +
-        '<span class="idx-go">' + icon("arrow") + '</span></a>');
+        '<span class="idx-body"><h3>' + escapeHtml(s.title) + '</h3><p>' + escapeHtml(s.text) + '</p></span>' +
+        '<span class="idx-go">' + getIcon("arrow") + '</span></a>');
     });
-    out.push('</div></section>');
+    parts.push('</div></section>');
 
-    out.push('<section class="block"><div class="callout warn">');
-    out.push('<h3>' + esc(h.helpTitle) + '</h3>');
-    out.push('<p>' + esc(h.helpText) + '</p>');
-    out.push('<p style="margin:0;font-weight:700">108 · 16000 · 122</p>');
-    out.push('</div></section>');
+    parts.push('<section class="block"><div class="callout warn">');
+    parts.push('<h3>' + escapeHtml(h.helpTitle) + '</h3>');
+    parts.push('<p>' + escapeHtml(h.helpText) + '</p>');
+    parts.push('<p style="margin:0;font-weight:700">108 · 16000 · 122</p>');
+    parts.push('</div></section>');
 
-    out.push('</div>');
-    return out.join("");
+    parts.push('</div>');
+    return parts.join("");
   }
 
-  function typeCard(ty) {
-    var t = T();
-    return '<button class="type-card accent-' + ty.id + '" onclick="CyberAware.go(\'type/' + ty.id + '\')">' +
-      '<span class="type-wm" aria-hidden="true">' + icon(ty.icon) + '</span>' +
-      '<div class="type-icon">' + icon(ty.icon) + '</div>' +
-      '<span class="type-tag">' + esc(ty.tag) + '</span>' +
-      '<h3>' + esc(ty.name) + '</h3>' +
-      '<p>' + esc(ty.blurb) + '</p>' +
-      '<span class="type-more">' + esc(t.typesPage.open) + icon("arrow") + '</span>' +
+  // بطاقة نوع واحد (تُستخدم في صفحة الأنواع).
+  function buildTypeCard(ty) {
+    var t = getTexts();
+    return '<button class="type-card accent-' + ty.id + '" onclick="CyberAware.navigateTo(\'type/' + ty.id + '\')">' +
+      '<span class="type-wm" aria-hidden="true">' + getIcon(ty.icon) + '</span>' +
+      '<div class="type-icon">' + getIcon(ty.icon) + '</div>' +
+      '<span class="type-tag">' + escapeHtml(ty.tag) + '</span>' +
+      '<h3>' + escapeHtml(ty.name) + '</h3>' +
+      '<p>' + escapeHtml(ty.blurb) + '</p>' +
+      '<span class="type-more">' + escapeHtml(t.typesPage.open) + getIcon("arrow") + '</span>' +
       '</button>';
   }
 
-  function typeRow(ty, i) {
-    var t = T();
+  // سطر نوع واحد في جدول الصفحة الرئيسية، مع رقمه بالترتيب.
+  function buildTypeRow(ty, i) {
+    var t = getTexts();
     return '<a class="type-row" href="#/type/' + ty.id + '">' +
       '<span class="row-idx">' + ("0" + (i + 1)).slice(-2) + '</span>' +
-      '<span class="row-icon">' + icon(ty.icon) + '</span>' +
-      '<span class="row-body"><h3>' + esc(ty.name) + '</h3><p>' + esc(ty.blurb) + '</p></span>' +
-      '<span class="row-go">' + esc(t.typesPage.open) + icon("arrow") + '</span>' +
+      '<span class="row-icon">' + getIcon(ty.icon) + '</span>' +
+      '<span class="row-body"><h3>' + escapeHtml(ty.name) + '</h3><p>' + escapeHtml(ty.blurb) + '</p></span>' +
+      '<span class="row-go">' + escapeHtml(t.typesPage.open) + getIcon("arrow") + '</span>' +
       '</a>';
   }
 
-  function viewTypes() {
-    var t = T();
-    var out = ['<div class="wrap">'];
-    out.push('<div class="page-head"><h1>' + esc(t.typesPage.title) + '</h1><p>' + esc(t.typesPage.lead) + '</p></div>');
-    out.push('<div class="grid grid-3">');
-    types().forEach(function (ty) { out.push(typeCard(ty)); });
-    out.push('</div></div>');
-    return out.join("");
+  // صفحة الأنواع: شبكة البطاقات الستة.
+  function renderTypesPage() {
+    var t = getTexts();
+    var parts = ['<div class="wrap">'];
+    parts.push('<div class="page-head"><h1>' + escapeHtml(t.typesPage.title) + '</h1><p>' + escapeHtml(t.typesPage.lead) + '</p></div>');
+    parts.push('<div class="grid grid-3">');
+    getTypes().forEach(function (ty) { parts.push(buildTypeCard(ty)); });
+    parts.push('</div></div>');
+    return parts.join("");
   }
 
-  function viewType(id) {
-    var t = T();
-    var ty = typeById(id);
-    if (!ty) return viewTypes();
+  // صفحة نوع واحد: العنوان، الجملة التعريفية، التعريف، الأمثلة، الآثار، إجراءات التعامل، الظاهرة، الجهات، القصة، ثم المصادر.
+  function renderTypePage(id) {
+    var t = getTexts();
+    var ty = getTypeById(id);
+    if (!ty) return renderTypesPage();
     var L = t.typesPage.labels;
-    var out = ['<div class="wrap">'];
+    var parts = ['<div class="wrap">'];
 
-    out.push('<button class="back-link" onclick="CyberAware.go(\'types\')">' + icon("back") + esc(t.typesPage.back) + '</button>');
+    parts.push('<button class="back-link" onclick="CyberAware.navigateTo(\'types\')">' + getIcon("back") + escapeHtml(t.typesPage.back) + '</button>');
 
-    out.push('<div class="detail-head accent-' + ty.id + '">');
-    out.push('<div class="head-icon">' + icon(ty.icon) + '</div>');
-    out.push('<div class="head-body"><h1>' + esc(ty.name) + '</h1>');
-    out.push('<p class="head-lead">' + esc(ty.lead || ty.blurb) + '</p></div>');
-    out.push('</div>');
+    // رأس صفحة النوع: الاسم ثم جملة العنوان الخاصة به
+    parts.push('<div class="detail-head accent-' + ty.id + '">');
+    parts.push('<div class="head-icon">' + getIcon(ty.icon) + '</div>');
+    parts.push('<div class="head-body"><h1>' + escapeHtml(ty.name) + '</h1>');
+    parts.push('<p class="head-lead">' + escapeHtml(ty.lead || ty.blurb) + '</p></div>');
+    parts.push('</div>');
 
-    out.push('<div class="detail-grid">');
+    parts.push('<div class="detail-grid">');
 
-    out.push('<div class="pull span-2"><h2 class="kicker">' + esc(L.definition) + '</h2><p>' + esc(ty.definition) + '</p></div>');
+    parts.push('<div class="pull span-2"><h2 class="kicker">' + escapeHtml(L.definition) + '</h2><p>' + escapeHtml(ty.definition) + '</p></div>');
 
-    out.push('<div class="plain-block"><h2 class="kicker">' + esc(L.examples) + '</h2><ul class="plain-list">');
-    ty.examples.forEach(function (x) { out.push('<li>' + esc(x) + '</li>'); });
-    out.push('</ul></div>');
+    parts.push('<div class="plain-block"><h2 class="kicker">' + escapeHtml(L.examples) + '</h2><ul class="plain-list">');
+    ty.examples.forEach(function (x) { parts.push('<li>' + escapeHtml(x) + '</li>'); });
+    parts.push('</ul></div>');
 
-    out.push('<div class="plain-block"><h2 class="kicker">' + esc(L.effects) + '</h2><ul class="chip-list">');
-    ty.effects.forEach(function (x) { out.push('<li>' + esc(x) + '</li>'); });
-    out.push('</ul></div>');
+    parts.push('<div class="plain-block"><h2 class="kicker">' + escapeHtml(L.effects) + '</h2><ul class="chip-list">');
+    ty.effects.forEach(function (x) { parts.push('<li>' + escapeHtml(x) + '</li>'); });
+    parts.push('</ul></div>');
 
-    out.push('<div class="actions-block span-2"><h2 class="kicker">' + esc(L.how) + '</h2>');
-    out.push('<p class="actions-line">' + esc(ty.actions) + '</p></div>');
+    // إجراءات التعامل والدعم كما وردت من صاحبة المشروع
+    parts.push('<div class="actions-block span-2"><h2 class="kicker">' + escapeHtml(L.how) + '</h2>');
+    parts.push('<p class="actions-line">' + escapeHtml(ty.actions) + '</p></div>');
 
-    out.push('</div>');
+    parts.push('</div>');
 
-    out.push('<div class="phenomenon" style="margin-top:18px">');
-    out.push('<h2 class="section-title" style="font-size:16px"><span class="bar"></span>' + esc(L.phenomenon) + '</h2>');
-    out.push('<h3>' + esc(ty.phenomenon.title) + '</h3>');
-    out.push('<p>' + esc(ty.phenomenon.text) + '</p>');
+    parts.push('<div class="phenomenon" style="margin-top:18px">');
+    parts.push('<h2 class="section-title" style="font-size:16px"><span class="bar"></span>' + escapeHtml(L.phenomenon) + '</h2>');
+    parts.push('<h3>' + escapeHtml(ty.phenomenon.title) + '</h3>');
+    parts.push('<p>' + escapeHtml(ty.phenomenon.text) + '</p>');
     if (ty.phenomenon.stat) {
-      out.push('<div class="big-stat"><div class="n">' + esc(ty.phenomenon.stat) + '</div><div class="t">' + esc(ty.phenomenon.statText) + '</div></div>');
+      parts.push('<div class="big-stat"><div class="n">' + escapeHtml(ty.phenomenon.stat) + '</div><div class="t">' + escapeHtml(ty.phenomenon.statText) + '</div></div>');
     }
-    out.push('</div>');
+    parts.push('</div>');
 
     if (ty.extra) {
-      out.push('<div class="card" style="margin-top:18px"><div class="detail-section"><h2>' + esc(ty.extra.title) + '</h2><ul>');
-      ty.extra.items.forEach(function (x) { out.push('<li>' + esc(x) + '</li>'); });
-      out.push('</ul></div></div>');
+      parts.push('<div class="card" style="margin-top:18px"><div class="detail-section"><h2>' + escapeHtml(ty.extra.title) + '</h2><ul>');
+      ty.extra.items.forEach(function (x) { parts.push('<li>' + escapeHtml(x) + '</li>'); });
+      parts.push('</ul></div></div>');
     }
 
-    out.push('<div class="band" style="margin-top:18px">');
-    out.push('<h2 class="kicker">' + esc(L.authorities) + '</h2>');
-    out.push('<ul class="facts">');
+    parts.push('<div class="band" style="margin-top:18px">');
+    parts.push('<h2 class="kicker">' + escapeHtml(L.authorities) + '</h2>');
+    parts.push('<ul class="facts">');
     ty.authorities.forEach(function (a) {
-      out.push('<li><span class="dot"></span><span>' + esc(a) + '</span></li>');
+      parts.push('<li><span class="dot"></span><span>' + escapeHtml(a) + '</span></li>');
     });
-    out.push('</ul></div>');
+    parts.push('</ul></div>');
 
+    // القصة: حالة موثّقة توضح كيف يحدث هذا النوع
     if (ty.story) {
-      out.push('<div class="inset story-card" style="margin-top:18px">');
-      out.push('<h2 class="kicker">' + esc(L.experiences) + '</h2>');
-      out.push('<p class="story-note">' + esc(L.experiencesNote) + '</p>');
-      out.push('<p class="story-text">' + esc(ty.story.text) + '</p>');
-      if (ty.story.worked) { out.push('<p class="story-worked"><span>' + esc(L.worked) + '</span> ' + esc(ty.story.worked) + '</p>'); }
-      out.push('<p class="story-help">' + esc(L.helpLine) + '</p>');
-      out.push('</div>');
+      parts.push('<div class="inset story-card" style="margin-top:18px">');
+      parts.push('<h2 class="kicker">' + escapeHtml(L.experiences) + '</h2>');
+      parts.push('<p class="story-note">' + escapeHtml(L.experiencesNote) + '</p>');
+      parts.push('<p class="story-text">' + escapeHtml(ty.story.text) + '</p>');
+      if (ty.story.worked) { parts.push('<p class="story-worked"><span>' + escapeHtml(L.worked) + '</span> ' + escapeHtml(ty.story.worked) + '</p>'); }
+      parts.push('<p class="story-help">' + escapeHtml(L.helpLine) + '</p>');
+      parts.push('</div>');
     }
 
-    out.push('<div class="statement" style="margin-top:18px"><span class="lbl">' + esc(L.awareness) + '</span><p>' + esc(ty.awareness) + '</p></div>');
+    parts.push('<div class="statement" style="margin-top:18px"><span class="lbl">' + escapeHtml(L.awareness) + '</span><p>' + escapeHtml(ty.awareness) + '</p></div>');
 
-    out.push('<div class="fineprint" style="margin-top:18px"><h2 class="kicker">' + esc(L.sources) + '</h2><ul class="sources">');
-    ty.sources.forEach(function (s) { out.push('<li>' + esc(s) + '</li>'); });
-    out.push('</ul></div></div>');
+    parts.push('<div class="fineprint" style="margin-top:18px"><h2 class="kicker">' + escapeHtml(L.sources) + '</h2><ul class="sources">');
+    ty.sources.forEach(function (s) { parts.push('<li>' + escapeHtml(s) + '</li>'); });
+    parts.push('</ul></div></div>');
 
     // prev / next type + report call to action
-    var list = types();
+    var list = getTypes();
     var idx = -1;
     for (var k = 0; k < list.length; k++) if (list[k].id === ty.id) idx = k;
     var prev = idx > 0 ? list[idx - 1] : null;
     var next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
 
-    out.push('<div class="type-nav">');
-    out.push('<div class="type-nav-side">');
-    if (prev) out.push('<button class="nav-type" onclick="CyberAware.go(\'type/' + prev.id + '\')">' + icon("back") + '<span><small>' + esc(t.typesPage.back) + '</small>' + esc(prev.name) + '</span></button>');
-    out.push('</div>');
-    out.push('<a class="btn btn-primary" href="#/report">' + esc(t.report.title) + '</a>');
-    out.push('<div class="type-nav-side end">');
-    if (next) out.push('<button class="nav-type next" onclick="CyberAware.go(\'type/' + next.id + '\')"><span><small>' + esc(t.typesPage.open) + '</small>' + esc(next.name) + '</span>' + icon("arrow") + '</button>');
-    out.push('</div>');
-    out.push('</div>');
+    parts.push('<div class="type-nav">');
+    parts.push('<div class="type-nav-side">');
+    if (prev) parts.push('<button class="nav-type" onclick="CyberAware.navigateTo(\'type/' + prev.id + '\')">' + getIcon("back") + '<span><small>' + escapeHtml(t.typesPage.back) + '</small>' + escapeHtml(prev.name) + '</span></button>');
+    parts.push('</div>');
+    parts.push('<a class="btn btn-primary" href="#/report">' + escapeHtml(t.report.title) + '</a>');
+    parts.push('<div class="type-nav-side end">');
+    if (next) parts.push('<button class="nav-type next" onclick="CyberAware.navigateTo(\'type/' + next.id + '\')"><span><small>' + escapeHtml(t.typesPage.open) + '</small>' + escapeHtml(next.name) + '</span>' + getIcon("arrow") + '</button>');
+    parts.push('</div>');
+    parts.push('</div>');
 
-    out.push('</div>');
-    return out.join("");
+    parts.push('</div>');
+    return parts.join("");
   }
 
-  function viewGuide() {
-    var t = T();
+  // صفحة دليل الحماية: الخطوات الست، نصائح سريعة لكل نوع، قائمة التحقق، وأرقام المساعدة.
+  function renderGuidePage() {
+    var t = getTexts();
     var g = t.guide;
-    var out = ['<div class="wrap">'];
-    out.push('<div class="page-head"><h1>' + esc(g.title) + '</h1><p>' + esc(g.lead) + '</p></div>');
+    var parts = ['<div class="wrap">'];
+    parts.push('<div class="page-head"><h1>' + escapeHtml(g.title) + '</h1><p>' + escapeHtml(g.lead) + '</p></div>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(g.stepsTitle) + '</h2><div class="steps-row-wrap"><ol class="steps-row">');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(g.stepsTitle) + '</h2><div class="steps-row-wrap"><ol class="steps-row">');
     g.steps.forEach(function (s) {
-      out.push('<li><strong>' + esc(s.t) + '</strong> — ' + esc(s.d) + '</li>');
+      parts.push('<li><strong>' + escapeHtml(s.t) + '</strong> — ' + escapeHtml(s.d) + '</li>');
     });
-    out.push('</ol></div></section>');
+    parts.push('</ol></div></section>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(g.quickTitle) + '</h2>');
-    out.push('<p class="section-lead">' + esc(g.quickLead) + '</p><div class="grid grid-3">');
-    types().forEach(function (ty) {
-      out.push('<div class="card"><div class="type-icon" style="width:38px;height:38px;border-radius:10px;margin-bottom:10px">' + icon(ty.icon) + '</div>' +
-        '<h3 style="font-size:15.5px;margin-bottom:10px">' + esc(ty.name) + '</h3><ul style="font-size:14px;color:#3b4763">');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(g.quickTitle) + '</h2>');
+    parts.push('<p class="section-lead">' + escapeHtml(g.quickLead) + '</p><div class="grid grid-3">');
+    getTypes().forEach(function (ty) {
+      parts.push('<div class="card"><div class="type-icon" style="width:38px;height:38px;border-radius:10px;margin-bottom:10px">' + getIcon(ty.icon) + '</div>' +
+        '<h3 style="font-size:15.5px;margin-bottom:10px">' + escapeHtml(ty.name) + '</h3><ul style="font-size:14px;color:#3b4763">');
       ty.how.slice(0, 3).forEach(function (x) {
-        out.push('<li>' + esc(x) + '</li>');
+        parts.push('<li>' + escapeHtml(x) + '</li>');
       });
-      out.push('</ul><div style="margin-top:12px"><a href="#/type/' + ty.id + '">' + esc(t.typesPage.open) + '</a></div></div>');
+      parts.push('</ul><div style="margin-top:12px"><a href="#/type/' + ty.id + '">' + escapeHtml(t.typesPage.open) + '</a></div></div>');
     });
-    out.push('</div></section>');
+    parts.push('</div></section>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(g.safetyTitle) + '</h2>');
-    out.push('<p class="section-lead">' + esc(g.safetyLead) + '</p>');
-    out.push('<div class="grid grid-2" style="margin-bottom:16px">');
-    out.push('<div class="plain-block"><h3 class="kicker">' + esc(g.risksTitle) + '</h3><dl class="def-list">');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(g.safetyTitle) + '</h2>');
+    parts.push('<p class="section-lead">' + escapeHtml(g.safetyLead) + '</p>');
+    parts.push('<div class="grid grid-2" style="margin-bottom:16px">');
+    parts.push('<div class="plain-block"><h3 class="kicker">' + escapeHtml(g.risksTitle) + '</h3><dl class="def-list">');
     g.risks.forEach(function (r) {
-      out.push('<div class="def-row"><strong>' + esc(r.t) + '</strong><p>' + esc(r.d) + '</p></div>');
+      parts.push('<div class="def-row"><strong>' + escapeHtml(r.t) + '</strong><p>' + escapeHtml(r.d) + '</p></div>');
     });
-    out.push('</dl></div>');
-    out.push('<div class="plain-block"><h3 class="kicker">' + esc(g.effectsTitle) + '</h3><ul class="tick-list">');
-    g.safetyEffects.forEach(function (x) { out.push('<li>' + esc(x) + '</li>'); });
-    out.push('</ul><h3 style="font-size:15.5px;margin:16px 0 12px">' + esc(g.habitsTitle) + '</h3><ul style="font-size:14.5px">');
-    g.habits.forEach(function (x) { out.push('<li>' + esc(x) + '</li>'); });
-    out.push('</ul></div></div>');
-    out.push('</section>');
+    parts.push('</dl></div>');
+    parts.push('<div class="plain-block"><h3 class="kicker">' + escapeHtml(g.effectsTitle) + '</h3><ul class="tick-list">');
+    g.safetyEffects.forEach(function (x) { parts.push('<li>' + escapeHtml(x) + '</li>'); });
+    parts.push('</ul><h3 style="font-size:15.5px;margin:16px 0 12px">' + escapeHtml(g.habitsTitle) + '</h3><ul style="font-size:14.5px">');
+    g.habits.forEach(function (x) { parts.push('<li>' + escapeHtml(x) + '</li>'); });
+    parts.push('</ul></div></div>');
+    parts.push('</section>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(g.checklistTitle) + '</h2>');
-    out.push('<p class="section-lead">' + esc(g.checklistLead) + '</p>');
-    out.push('<div id="checklist-host"></div>');
-    out.push('<div class="score-box"><div class="val" id="score-val">0/4</div><div class="txt" id="score-txt">' + esc(g.scoreText[0]) + '</div></div>');
-    out.push('<div class="callout info" style="margin-top:16px"><p style="margin:0">' + esc(g.safetyMsg) + '</p></div>');
-    out.push('</section>');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(g.checklistTitle) + '</h2>');
+    parts.push('<p class="section-lead">' + escapeHtml(g.checklistLead) + '</p>');
+    parts.push('<div id="checklist-host"></div>');
+    parts.push('<div class="score-box"><div class="val" id="score-val">0/4</div><div class="txt" id="score-txt">' + escapeHtml(g.scoreText[0]) + '</div></div>');
+    parts.push('<div class="callout info" style="margin-top:16px"><p style="margin:0">' + escapeHtml(g.safetyMsg) + '</p></div>');
+    parts.push('</section>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(g.hotlineTitle) + '</h2><div class="hotline-row">');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(g.hotlineTitle) + '</h2><div class="hotline-row">');
     g.hotlines.forEach(function (h) {
-      out.push('<div class="hotline"><div class="num">' + esc(h.n) + '</div><div class="body"><strong>' + esc(h.t) + '</strong><span>' + esc(h.d) + '</span></div></div>');
+      parts.push('<div class="hotline"><div class="num">' + escapeHtml(h.n) + '</div><div class="body"><strong>' + escapeHtml(h.t) + '</strong><span>' + escapeHtml(h.d) + '</span></div></div>');
     });
-    out.push('</div>');
-    out.push('<p class="section-lead" style="margin-top:10px">' + esc(g.hotlineNote) + '</p>');
-    out.push('</section>');
+    parts.push('</div>');
+    parts.push('<p class="section-lead" style="margin-top:10px">' + escapeHtml(g.hotlineNote) + '</p>');
+    parts.push('</section>');
 
-    out.push('</div>');
-    return out.join("");
+    parts.push('</div>');
+    return parts.join("");
   }
 
-  function renderChecklist() {
-    var g = T().guide;
+  // رسم قائمة التحقق مع مربعات الاختيار وحفظ حالتها في المتصفح.
+  function renderGuideChecklist() {
+    var g = getTexts().guide;
     var host = document.getElementById("checklist-host");
     if (!host) return;
     var html = "";
     g.checklist.forEach(function (item, i) {
       var on = state.checklist[i] ? " on" : "";
-      html += '<label class="check-item' + on + '"><input type="checkbox" data-idx="' + i + '"' + (state.checklist[i] ? " checked" : "") + '><span>' + esc(item) + '</span></label>';
+      html += '<label class="check-item' + on + '"><input type="checkbox" data-idx="' + i + '"' + (state.checklist[i] ? " checked" : "") + '><span>' + escapeHtml(item) + '</span></label>';
     });
     host.innerHTML = html;
     var boxes = host.querySelectorAll('input[type="checkbox"]');
@@ -440,16 +463,17 @@
       boxes[i].addEventListener("change", function (ev) {
         var idx = parseInt(ev.target.getAttribute("data-idx"), 10);
         state.checklist[idx] = ev.target.checked;
-        updateScore();
+        updateChecklistScore();
         var lbl = ev.target.parentNode;
         if (ev.target.checked) lbl.classList.add("on"); else lbl.classList.remove("on");
       });
     }
-    updateScore();
+    updateChecklistScore();
   }
 
-  function updateScore() {
-    var g = T().guide;
+  // حساب عدد البنود المعلّمة وعرض النسبة.
+  function updateChecklistScore() {
+    var g = getTexts().guide;
     var n = state.checklist.filter(Boolean).length;
     var v = document.getElementById("score-val");
     var x = document.getElementById("score-txt");
@@ -458,58 +482,60 @@
     x.textContent = g.scoreText[n];
   }
 
-  function viewReport() {
-    var t = T();
+  // صفحة الإبلاغ التجريبي: النموذج، الخطوات التوضيحية، والبلاغات المحفوظة.
+  function renderReportPage() {
+    var t = getTexts();
     var r = t.report;
     function opts(list) {
       return list.map(function (o, i) {
-        return '<option value="' + (i === 0 ? "" : esc(o)) + '"' + (i === 0 ? ' disabled selected' : "") + '>' + esc(o) + '</option>';
+        return '<option value="' + (i === 0 ? "" : escapeHtml(o)) + '"' + (i === 0 ? ' disabled selected' : "") + '>' + escapeHtml(o) + '</option>';
       }).join("");
     }
-    var out = ['<div class="wrap">'];
-    out.push('<div class="page-head"><h1>' + esc(r.title) + '</h1><p>' + esc(r.lead) + '</p></div>');
-    out.push('<div class="grid grid-2">');
-    out.push('<div class="form-card">');
-    out.push('<p class="notice">' + esc(r.notice) + '</p>');
-    out.push('<form id="reportForm" novalidate>');
-    out.push('<label class="fld" for="ageGroup">' + esc(r.ageGroup) + '</label><select id="ageGroup">' + opts(r.ageOptions) + '</select>');
-    out.push('<label class="fld" for="platform">' + esc(r.platform) + '</label><select id="platform">' + opts(r.platformOptions) + '</select>');
-    out.push('<label class="fld" for="bullyingType">' + esc(r.type) + '</label><select id="bullyingType">' + opts(r.typeOptions) + '</select>');
-    out.push('<label class="fld" for="severity">' + esc(r.severity) + '</label><select id="severity">' + opts(r.severityOptions) + '</select>');
-    out.push('<label class="fld" for="description">' + esc(r.description) + '</label>');
-    out.push('<textarea id="description" placeholder="' + esc(r.descriptionPlaceholder) + '" maxlength="1000"></textarea>');
-    out.push('<div class="form-error" id="formError">' + esc(r.error) + '</div>');
-    out.push('<button type="submit">' + esc(r.submit) + '</button>');
-    out.push('</form>');
-    out.push('<div class="success" id="successMessage"><h3>' + esc(r.successTitle) + '</h3><p>' + esc(r.successText) + '</p><p>' + esc(r.successNote) + '</p></div>');
-    out.push('<p class="privacy">' + esc(r.privacy) + '</p>');
-    out.push('</div>');
+    var parts = ['<div class="wrap">'];
+    parts.push('<div class="page-head"><h1>' + escapeHtml(r.title) + '</h1><p>' + escapeHtml(r.lead) + '</p></div>');
+    parts.push('<div class="grid grid-2">');
+    parts.push('<div class="form-card">');
+    parts.push('<p class="notice">' + escapeHtml(r.notice) + '</p>');
+    parts.push('<form id="reportForm" novalidate>');
+    parts.push('<label class="fld" for="ageGroup">' + escapeHtml(r.ageGroup) + '</label><select id="ageGroup">' + opts(r.ageOptions) + '</select>');
+    parts.push('<label class="fld" for="platform">' + escapeHtml(r.platform) + '</label><select id="platform">' + opts(r.platformOptions) + '</select>');
+    parts.push('<label class="fld" for="bullyingType">' + escapeHtml(r.type) + '</label><select id="bullyingType">' + opts(r.typeOptions) + '</select>');
+    parts.push('<label class="fld" for="severity">' + escapeHtml(r.severity) + '</label><select id="severity">' + opts(r.severityOptions) + '</select>');
+    parts.push('<label class="fld" for="description">' + escapeHtml(r.description) + '</label>');
+    parts.push('<textarea id="description" placeholder="' + escapeHtml(r.descriptionPlaceholder) + '" maxlength="1000"></textarea>');
+    parts.push('<div class="form-error" id="formError">' + escapeHtml(r.error) + '</div>');
+    parts.push('<button type="submit">' + escapeHtml(r.submit) + '</button>');
+    parts.push('</form>');
+    parts.push('<div class="success" id="successMessage"><h3>' + escapeHtml(r.successTitle) + '</h3><p>' + escapeHtml(r.successText) + '</p><p>' + escapeHtml(r.successNote) + '</p></div>');
+    parts.push('<p class="privacy">' + escapeHtml(r.privacy) + '</p>');
+    parts.push('</div>');
 
-    out.push('<div>');
-    out.push('<div class="callout warn" style="margin-bottom:16px"><h3>' + esc(r.realHelpTitle) + '</h3><p style="margin:0">' + esc(r.realHelp) + '</p></div>');
-    out.push('<div class="card"><h3 style="font-size:15.5px;margin-bottom:12px">' + esc(r.stepsTitle) + '</h3><ol class="steps">');
-    r.steps.forEach(function (s) { out.push('<li>' + esc(s) + '</li>'); });
-    out.push('</ol></div>');
-    out.push('</div>');
-    out.push('</div>');
+    parts.push('<div>');
+    parts.push('<div class="callout warn" style="margin-bottom:16px"><h3>' + escapeHtml(r.realHelpTitle) + '</h3><p style="margin:0">' + escapeHtml(r.realHelp) + '</p></div>');
+    parts.push('<div class="card"><h3 style="font-size:15.5px;margin-bottom:12px">' + escapeHtml(r.stepsTitle) + '</h3><ol class="steps">');
+    r.steps.forEach(function (s) { parts.push('<li>' + escapeHtml(s) + '</li>'); });
+    parts.push('</ol></div>');
+    parts.push('</div>');
+    parts.push('</div>');
 
-    out.push('<section class="block" style="margin-top:26px"><div class="card saved-card">');
-    out.push('<div class="saved-head">');
-    out.push('<div class="saved-head-text"><h3>' + esc(r.savedTitle) + '</h3><p class="saved-lead">' + esc(r.savedLead) + '</p></div>');
-    out.push('<div class="saved-count"><span class="count-pill" id="savedCount">0</span><span class="count-lbl">' + esc(r.savedCount) + '</span></div>');
-    out.push('</div>');
-    out.push('<div id="savedList"></div>');
-    out.push('<div class="saved-actions" id="savedActions"></div>');
-    out.push('</div></section>');
+    parts.push('<section class="block" style="margin-top:26px"><div class="card saved-card">');
+    parts.push('<div class="saved-head">');
+    parts.push('<div class="saved-head-text"><h3>' + escapeHtml(r.savedTitle) + '</h3><p class="saved-lead">' + escapeHtml(r.savedLead) + '</p></div>');
+    parts.push('<div class="saved-count"><span class="count-pill" id="savedCount">0</span><span class="count-lbl">' + escapeHtml(r.savedCount) + '</span></div>');
+    parts.push('</div>');
+    parts.push('<div id="savedList"></div>');
+    parts.push('<div class="saved-actions" id="savedActions"></div>');
+    parts.push('</div></section>');
 
-    out.push('</div>');
-    return out.join("");
+    parts.push('</div>');
+    return parts.join("");
   }
 
   /* ---------- saved demo reports (this browser only) ---------- */
   var REPORTS_KEY = "cyberaware-demo-reports";
 
-  function loadReports() {
+  // قراءة البلاغات المحفوظة في هذا المتصفح فقط.
+  function loadSavedReports() {
     try {
       var raw = window.localStorage.getItem(REPORTS_KEY);
       var arr = raw ? JSON.parse(raw) : [];
@@ -517,12 +543,14 @@
     } catch (e) { return []; }
   }
 
-  function writeReports(list) {
+  // حفظ البلاغات في هذا المتصفح فقط، ولا تُرسل لأي جهة.
+  function saveReportsToBrowser(list) {
     try { window.localStorage.setItem(REPORTS_KEY, JSON.stringify(list.slice(0, 50))); return true; }
     catch (e) { return false; }
   }
 
-  function reportDate(ts) {
+  // تحويل وقت البلاغ إلى تاريخ مقروء.
+  function formatReportDate(ts) {
     var d = new Date(ts);
     if (isNaN(d.getTime())) return "";
     try {
@@ -532,16 +560,17 @@
     } catch (e) { return d.toISOString().slice(0, 16).replace("T", " "); }
   }
 
-  function renderSaved() {
-    var r = T().report;
-    var list = loadReports();
+  // عرض جدول البلاغات المحفوظة مع زر حذف الكل.
+  function renderSavedReports() {
+    var r = getTexts().report;
+    var list = loadSavedReports();
     var countEl = document.getElementById("savedCount");
     if (countEl) countEl.textContent = list.length;
 
     var host = document.getElementById("savedList");
     if (host) {
       if (!list.length) {
-        host.innerHTML = '<p class="saved-empty">' + esc(r.savedEmpty) + '</p>';
+        host.innerHTML = '<p class="saved-empty">' + escapeHtml(r.savedEmpty) + '</p>';
       } else {
         var sevClass = ["low", "med", "high", "unsure"];
         var rows = list.map(function (item) {
@@ -550,17 +579,17 @@
           var sevLabel = r.severityOptions[item.s] || "";
           var cls = sevClass[item.s - 1] || "unsure";
           return '<tr>' +
-            '<td data-label="' + esc(r.savedCols.type) + '"><span class="cell-strong">' + esc(typeLabel) + '</span></td>' +
-            '<td data-label="' + esc(r.savedCols.platform) + '">' + esc(platLabel) + '</td>' +
-            '<td data-label="' + esc(r.savedCols.severity) + '"><span class="sev sev-' + cls + '">' + esc(sevLabel) + '</span></td>' +
-            '<td data-label="' + esc(r.savedCols.date) + '" class="cell-date">' + esc(reportDate(item.ts)) + '</td>' +
+            '<td data-label="' + escapeHtml(r.savedCols.type) + '"><span class="cell-strong">' + escapeHtml(typeLabel) + '</span></td>' +
+            '<td data-label="' + escapeHtml(r.savedCols.platform) + '">' + escapeHtml(platLabel) + '</td>' +
+            '<td data-label="' + escapeHtml(r.savedCols.severity) + '"><span class="sev sev-' + cls + '">' + escapeHtml(sevLabel) + '</span></td>' +
+            '<td data-label="' + escapeHtml(r.savedCols.date) + '" class="cell-date">' + escapeHtml(formatReportDate(item.ts)) + '</td>' +
             '</tr>';
         }).join("");
         host.innerHTML = '<div class="saved-table-wrap"><table class="saved-table"><thead><tr>' +
-          '<th>' + esc(r.savedCols.type) + '</th>' +
-          '<th>' + esc(r.savedCols.platform) + '</th>' +
-          '<th>' + esc(r.savedCols.severity) + '</th>' +
-          '<th>' + esc(r.savedCols.date) + '</th>' +
+          '<th>' + escapeHtml(r.savedCols.type) + '</th>' +
+          '<th>' + escapeHtml(r.savedCols.platform) + '</th>' +
+          '<th>' + escapeHtml(r.savedCols.severity) + '</th>' +
+          '<th>' + escapeHtml(r.savedCols.date) + '</th>' +
           '</tr></thead><tbody>' + rows + '</tbody></table></div>';
       }
     }
@@ -570,21 +599,22 @@
       if (!list.length) {
         actions.innerHTML = "";
       } else if (state.confirmClear) {
-        actions.innerHTML = '<span class="saved-confirm-text">' + esc(r.savedConfirm) + '</span>' +
-          '<button type="button" class="btn-sm danger" onclick="CyberAware.clearReports(true)">' + esc(r.savedConfirmYes) + '</button>' +
-          '<button type="button" class="btn-sm" onclick="CyberAware.clearReports(false)">' + esc(r.savedConfirmNo) + '</button>';
+        actions.innerHTML = '<span class="saved-confirm-text">' + escapeHtml(r.savedConfirm) + '</span>' +
+          '<button type="button" class="btn-sm danger" onclick="CyberAware.clearReports(true)">' + escapeHtml(r.savedConfirmYes) + '</button>' +
+          '<button type="button" class="btn-sm" onclick="CyberAware.clearReports(false)">' + escapeHtml(r.savedConfirmNo) + '</button>';
       } else {
-        actions.innerHTML = '<button type="button" class="btn-sm" onclick="CyberAware.askClear()">' + esc(r.savedClear) + '</button>';
+        actions.innerHTML = '<button type="button" class="btn-sm" onclick="CyberAware.askClear()">' + escapeHtml(r.savedClear) + '</button>';
       }
     }
   }
 
-  function bindForm() {
+  // ربط النموذج بالأزرار: التحقق من الحقول، الحفظ، ورسائل النجاح والخطأ.
+  function attachReportFormHandlers() {
     var form = document.getElementById("reportForm");
     if (!form) return;
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
-      var r = T().report;
+      var r = getTexts().report;
       var age = document.getElementById("ageGroup").value;
       var plat = document.getElementById("platform").value;
       var type = document.getElementById("bullyingType").value;
@@ -606,68 +636,71 @@
         p: document.getElementById("platform").selectedIndex,
         s: document.getElementById("severity").selectedIndex
       };
-      var saved = loadReports();
+      var saved = loadSavedReports();
       saved.unshift(entry);
-      var stored = writeReports(saved);
+      var stored = saveReportsToBrowser(saved);
 
       ok.classList.add("show");
-      ok.innerHTML = '<h3>' + esc(r.successTitle) + '</h3><p>' + esc(r.successText) + '</p>' +
-        '<p>' + esc(stored ? r.successNote : r.error) + '</p>';
+      ok.innerHTML = '<h3>' + escapeHtml(r.successTitle) + '</h3><p>' + escapeHtml(r.successText) + '</p>' +
+        '<p>' + escapeHtml(stored ? r.successNote : r.error) + '</p>';
       form.reset();
       var sels = form.querySelectorAll("select");
       for (var i = 0; i < sels.length; i++) sels[i].selectedIndex = 0;
       state.confirmClear = false;
-      renderSaved();
+      renderSavedReports();
       ok.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   }
 
-  function viewRights() {
-    var t = T();
+  // صفحة الحقوق الرقمية: الحقوق، القوانين، وكيف تطالب بحقك.
+  function renderRightsPage() {
+    var t = getTexts();
     var R = t.rights;
-    var out = ['<div class="wrap">'];
-    out.push('<div class="page-head"><h1>' + esc(R.title) + '</h1><p>' + esc(R.lead) + '</p></div>');
-    out.push('<h2 class="section-title" style="margin-bottom:16px"><span class="bar"></span>' + esc(R.cardsTitle) + '</h2>');
+    var parts = ['<div class="wrap">'];
+    parts.push('<div class="page-head"><h1>' + escapeHtml(R.title) + '</h1><p>' + escapeHtml(R.lead) + '</p></div>');
+    parts.push('<h2 class="section-title" style="margin-bottom:16px"><span class="bar"></span>' + escapeHtml(R.cardsTitle) + '</h2>');
 
-    out.push('<div class="rights-grid">');
+    parts.push('<div class="rights-grid">');
     R.rights.forEach(function (r) {
-      out.push('<div class="card right-card">');
-      out.push('<h2><span class="type-icon" style="width:34px;height:34px;border-radius:9px;margin:0">' + icon(r.icon) + '</span>' + esc(r.name) + '</h2>');
-      out.push('<p class="short">' + esc(r.short) + '</p>');
-      out.push('<h4>' + (state.lang === "ar" ? "التعريف" : "Definition") + '</h4>');
-      out.push('<p>' + esc(r.definition) + '</p>');
-      out.push('<h4>' + (state.lang === "ar" ? "لماذا هي مهمة؟" : "Why it matters") + '</h4>');
-      out.push('<p style="margin-bottom:0">' + esc(r.why) + '</p>');
-      out.push('<h4>' + (state.lang === "ar" ? "كيف تحمي هذا الحق؟" : "How to protect this right") + '</h4>');
-      out.push('<ul>');
-      r.points.forEach(function (p) { out.push('<li>' + esc(p) + '</li>'); });
-      out.push('</ul>');
+      parts.push('<div class="card right-card">');
+      parts.push('<h2><span class="type-icon" style="width:34px;height:34px;border-radius:9px;margin:0">' + getIcon(r.icon) + '</span>' + escapeHtml(r.name) + '</h2>');
+      parts.push('<p class="short">' + escapeHtml(r.short) + '</p>');
+      parts.push('<h4>' + (state.lang === "ar" ? "التعريف" : "Definition") + '</h4>');
+      parts.push('<p>' + escapeHtml(r.definition) + '</p>');
+      parts.push('<h4>' + (state.lang === "ar" ? "لماذا هي مهمة؟" : "Why it matters") + '</h4>');
+      parts.push('<p style="margin-bottom:0">' + escapeHtml(r.why) + '</p>');
+      parts.push('<h4>' + (state.lang === "ar" ? "كيف تحمي هذا الحق؟" : "How to protect this right") + '</h4>');
+      parts.push('<ul>');
+      r.points.forEach(function (p) { parts.push('<li>' + escapeHtml(p) + '</li>'); });
+      parts.push('</ul>');
       if (r.msg) {
-        out.push('<div class="callout info" style="margin-top:14px"><p style="margin:0">' + esc(r.msg) + '</p></div>');
+        parts.push('<div class="callout info" style="margin-top:14px"><p style="margin:0">' + escapeHtml(r.msg) + '</p></div>');
       }
       if (r.link) {
-        var linked = typeById(r.link);
-        out.push('<div style="margin-top:14px"><a href="#/type/' + r.link + '">' + esc(linked ? linked.name : T().typesPage.open) + ' →</a></div>');
+        var linked = getTypeById(r.link);
+        parts.push('<div style="margin-top:14px"><a href="#/type/' + r.link + '">' + escapeHtml(linked ? linked.name : getTexts().typesPage.open) + ' →</a></div>');
       }
       if (r.linkPage) {
-        out.push('<div style="margin-top:14px"><a href="#/' + r.linkPage + '">' + esc(T().nav.guide) + '</a></div>');
+        parts.push('<div style="margin-top:14px"><a href="#/' + r.linkPage + '">' + escapeHtml(getTexts().nav.guide) + '</a></div>');
       }
-      out.push('</div>');
+      parts.push('</div>');
     });
 
-    out.push('<div style="margin-top:8px"><a class="btn btn-primary" href="#/report">' + esc(R.reportCta) + '</a></div>');
-    out.push('</div>');
-    return out.join("");
+    parts.push('<div style="margin-top:8px"><a class="btn btn-primary" href="#/report">' + escapeHtml(R.reportCta) + '</a></div>');
+    parts.push('</div>');
+    return parts.join("");
   }
 
   /* ---------- charts ---------- */
-  function cssVar(name, fallback) {
+  // قراءة قيمة لون من ملف التنسيقات لاستخدامه في الرسوم البيانية.
+  function readCssVariable(name, fallback) {
     try {
       var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
       return v || fallback;
     } catch (e) { return fallback; }
   }
-  function mix(hex, ratio) {
+  // مزج لونين بنسبة معينة لعمل تدرّج في الرسوم.
+  function mixColors(hex, ratio) {
     // blend a hex colour toward white by ratio (0..1)
     var h = (hex || "#1d4e79").replace("#", "");
     if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -675,14 +708,16 @@
     var f = function (c) { return Math.round(c + (255 - c) * ratio); };
     return "rgb(" + f(r) + "," + f(g) + "," + f(b) + ")";
   }
-  function palette() {
-    var p = cssVar("--primary", "#1d4e79");
-    var a = cssVar("--accent", "#12324f");
-    return [p, a, mix(p, 0.18), mix(a, 0.30), mix(p, 0.42), mix(a, 0.50), mix(p, 0.62)];
+  // تجهيز ألوان الرسوم البيانية من ثيم الموقع الحالي، فتتغيّر مع تغيير اللون.
+  function buildChartPalette() {
+    var p = readCssVariable("--primary", "#1d4e79");
+    var a = readCssVariable("--accent", "#12324f");
+    return [p, a, mixColors(p, 0.18), mixColors(a, 0.30), mixColors(p, 0.42), mixColors(a, 0.50), mixColors(p, 0.62)];
   }
-  var PALETTE = palette();
+  var PALETTE = buildChartPalette();
 
-  function donutChart(items) {
+  // رسم دائرة مجزأة (Donut) لبيانات لوحة التحليلات.
+  function drawDonutChart(items) {
     var total = items.reduce(function (a, b) { return a + b.value; }, 0);
     var acc = 0;
     var stops = items.map(function (it, i) {
@@ -694,18 +729,19 @@
     var html = '<div class="donut-wrap"><div class="donut" style="background:conic-gradient(' + stops + ')"></div><div class="legend">';
     items.forEach(function (it, i) {
       html += '<div class="legend-row"><span class="sw" style="background:' + PALETTE[i % PALETTE.length] + '"></span>' +
-        '<span class="nm">' + esc(it.label) + '</span><span class="vl">' + it.value + '%</span></div>';
+        '<span class="nm">' + escapeHtml(it.label) + '</span><span class="vl">' + it.value + '%</span></div>';
     });
     html += '</div></div>';
     return html;
   }
 
-  function barChart(items, unit) {
+  // رسم أعمدة أفقية.
+  function drawBarChart(items, unit) {
     var max = Math.max.apply(null, items.map(function (i) { return i.value; }));
     var html = '<div class="bars">';
     items.forEach(function (it, i) {
       var w = (it.value / max) * 100;
-      html += '<div class="bar-row"><span class="nm">' + esc(it.label) + '</span>' +
+      html += '<div class="bar-row"><span class="nm">' + escapeHtml(it.label) + '</span>' +
         '<span class="bar-track"><span class="bar-fill" style="width:' + w.toFixed(1) + '%;background:' + PALETTE[i % PALETTE.length] + '"></span></span>' +
         '<span class="vl">' + it.value + (unit || "%") + '</span></div>';
     });
@@ -713,7 +749,8 @@
     return html;
   }
 
-  function columnChart(items, unit) {
+  // رسم أعمدة رأسية.
+  function drawColumnChart(items, unit) {
     var max = Math.max.apply(null, items.map(function (i) { return i.value; }));
     var html = '<div class="cols">';
     items.forEach(function (it, i) {
@@ -721,13 +758,14 @@
       var colColour = PALETTE[i % PALETTE.length];
       html += '<div class="col"><span class="v">' + it.value + (unit || "%") + '</span>' +
         '<span class="bar" style="height:' + h.toFixed(1) + '%;background:linear-gradient(180deg,' + colColour + ',' + colColour + 'cc)"></span>' +
-        '<span class="cap">' + esc(it.label) + '</span></div>';
+        '<span class="cap">' + escapeHtml(it.label) + '</span></div>';
     });
     html += '</div>';
     return html;
   }
 
-  function lineChart(values, labels) {
+  // رسم خط بياني لتطور الأرقام.
+  function drawLineChart(values, labels) {
     var compact = (window.innerWidth || 1000) < 620;
     var w = compact ? 360 : 620, h = compact ? 190 : 220;
     var padL = compact ? 26 : 34, padR = 12, padT = 14, padB = compact ? 30 : 34;
@@ -755,7 +793,7 @@
     var xlabels = labels.map(function (l, i) {
       if (labels.length > 8 && i % skip !== 0) return "";
       var x = padL + i * stepX;
-      return '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-size="' + fs + '" fill="#98a2b3">' + esc(l) + '</text>';
+      return '<text x="' + x.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-size="' + fs + '" fill="#98a2b3">' + escapeHtml(l) + '</text>';
     }).join("");
     return '<svg class="line-chart" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="xMidYMid meet" role="img">' +
       '<defs><linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#1d4e79"/><stop offset="100%" stop-color="#6f9ec4"/></linearGradient><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">' +
@@ -767,157 +805,162 @@
       dots + xlabels + '</svg>';
   }
 
-  function viewDashboard() {
-    var t = T();
+  // لوحة التحليلات: الأرقام المختصرة والرسوم.
+  function renderDashboardPage() {
+    var t = getTexts();
     var d = t.dashboard;
-    var out = ['<div class="wrap">'];
-    out.push('<div class="page-head"><h1>' + esc(d.title) + '</h1><p>' + esc(d.lead) + '</p></div>');
-    out.push('<div class="sample-badge">◈ ' + esc(d.sampleNote) + '</div>');
-    out.push('<div class="callout info" style="margin-bottom:22px"><p style="margin:0">' + esc(d.sampleText) + '</p></div>');
+    var parts = ['<div class="wrap">'];
+    parts.push('<div class="page-head"><h1>' + escapeHtml(d.title) + '</h1><p>' + escapeHtml(d.lead) + '</p></div>');
+    parts.push('<div class="sample-badge">◈ ' + escapeHtml(d.sampleNote) + '</div>');
+    parts.push('<div class="callout info" style="margin-bottom:22px"><p style="margin:0">' + escapeHtml(d.sampleText) + '</p></div>');
 
-    out.push('<div class="kpi-row">');
+    parts.push('<div class="kpi-row">');
     d.kpis.forEach(function (k) {
-      out.push('<div class="kpi"><div class="lbl">' + esc(k.label) + '</div><div class="val">' + esc(k.value) + '</div></div>');
+      parts.push('<div class="kpi"><div class="lbl">' + escapeHtml(k.label) + '</div><div class="val">' + escapeHtml(k.value) + '</div></div>');
     });
-    out.push('</div>');
+    parts.push('</div>');
 
-    out.push('<div class="chart-grid">');
-    out.push('<div class="chart-card"><h3>' + esc(d.charts.type) + '</h3>' + donutChart(d.byType) + '</div>');
-    out.push('<div class="chart-card"><h3>' + esc(d.charts.platform) + '</h3>' + barChart(d.byPlatform) + '</div>');
-    out.push('<div class="chart-card"><h3>' + esc(d.charts.severity) + '</h3>' + columnChart(d.bySeverity) + '</div>');
-    out.push('<div class="chart-card"><h3>' + esc(d.charts.age) + '</h3>' + columnChart(d.byAge) + '</div>');
-    out.push('<div class="chart-card chart-wide"><h3>' + esc(d.charts.trend) + '</h3>' + lineChart(d.trend, d.trendMonths) + '</div>');
-    out.push('</div>');
+    parts.push('<div class="chart-grid">');
+    parts.push('<div class="chart-card"><h3>' + escapeHtml(d.charts.type) + '</h3>' + drawDonutChart(d.byType) + '</div>');
+    parts.push('<div class="chart-card"><h3>' + escapeHtml(d.charts.platform) + '</h3>' + drawBarChart(d.byPlatform) + '</div>');
+    parts.push('<div class="chart-card"><h3>' + escapeHtml(d.charts.severity) + '</h3>' + drawColumnChart(d.bySeverity) + '</div>');
+    parts.push('<div class="chart-card"><h3>' + escapeHtml(d.charts.age) + '</h3>' + drawColumnChart(d.byAge) + '</div>');
+    parts.push('<div class="chart-card chart-wide"><h3>' + escapeHtml(d.charts.trend) + '</h3>' + drawLineChart(d.trend, d.trendMonths) + '</div>');
+    parts.push('</div>');
 
-    out.push('<div class="card" style="margin-top:18px"><h3 class="section-title" style="font-size:16px">' + esc(d.insightsTitle) + '</h3><ul class="insights">');
+    parts.push('<div class="card" style="margin-top:18px"><h3 class="section-title" style="font-size:16px">' + escapeHtml(d.insightsTitle) + '</h3><ul class="insights">');
     d.insights.forEach(function (s) {
-      out.push('<li><span class="mk">▸</span><span>' + esc(s) + '</span></li>');
+      parts.push('<li><span class="mk">▸</span><span>' + escapeHtml(s) + '</span></li>');
     });
-    out.push('</ul></div>');
+    parts.push('</ul></div>');
 
-    out.push('</div>');
-    return out.join("");
+    parts.push('</div>');
+    return parts.join("");
   }
 
   /* ---------- render ---------- */
-  function viewHistory() {
-    var t = T();
+  // صفحة الخلفية: من أين جاء التنمر الإلكتروني، مع الخط الزمني والقوانين.
+  function renderHistoryPage() {
+    var t = getTexts();
     var h = t.history;
-    var out = ['<div class="wrap">'];
-    out.push('<div class="page-head"><h1>' + esc(h.title) + '</h1><p>' + esc(h.lead) + '</p></div>');
+    var parts = ['<div class="wrap">'];
+    parts.push('<div class="page-head"><h1>' + escapeHtml(h.title) + '</h1><p>' + escapeHtml(h.lead) + '</p></div>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(h.originTitle) + '</h2>');
-    out.push('<div class="card origin-card"><p class="origin-text">' + esc(h.originText) + '</p><p class="origin-note">' + esc(h.originNote) + '</p></div></section>');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(h.originTitle) + '</h2>');
+    parts.push('<div class="card origin-card"><p class="origin-text">' + escapeHtml(h.originText) + '</p><p class="origin-note">' + escapeHtml(h.originNote) + '</p></div></section>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(h.timelineTitle) + '</h2>');
-    out.push('<p class="section-lead">' + esc(h.timelineLead) + '</p><ol class="timeline">');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(h.timelineTitle) + '</h2>');
+    parts.push('<p class="section-lead">' + escapeHtml(h.timelineLead) + '</p><ol class="timeline">');
     h.timeline.forEach(function (it) {
-      out.push('<li><span class="tl-year">' + esc(it.year) + '</span>' +
-        '<div class="tl-body"><h3>' + esc(it.title) + '</h3><p>' + esc(it.text) + '</p></div></li>');
+      parts.push('<li><span class="tl-year">' + escapeHtml(it.year) + '</span>' +
+        '<div class="tl-body"><h3>' + escapeHtml(it.title) + '</h3><p>' + escapeHtml(it.text) + '</p></div></li>');
     });
-    out.push('</ol></section>');
+    parts.push('</ol></section>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(h.lawTitle) + '</h2>');
-    out.push('<p class="section-lead">' + esc(h.lawLead) + '</p><div class="grid grid-2">');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(h.lawTitle) + '</h2>');
+    parts.push('<p class="section-lead">' + escapeHtml(h.lawLead) + '</p><div class="grid grid-2">');
     h.law.forEach(function (it) {
-      out.push('<div class="card law-card"><h3>' + esc(it.title) + '</h3><p>' + esc(it.text) + '</p>' +
-        '<span class="law-src">' + esc(it.src) + '</span></div>');
+      parts.push('<div class="card law-card"><h3>' + escapeHtml(it.title) + '</h3><p>' + escapeHtml(it.text) + '</p>' +
+        '<span class="law-src">' + escapeHtml(it.src) + '</span></div>');
     });
-    out.push('</div></section>');
+    parts.push('</div></section>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(h.egyptTitle) + '</h2>');
-    out.push('<p class="section-lead">' + esc(h.egyptLead) + '</p><div class="grid grid-3">');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(h.egyptTitle) + '</h2>');
+    parts.push('<p class="section-lead">' + escapeHtml(h.egyptLead) + '</p><div class="grid grid-3">');
     h.egypt.forEach(function (it) {
-      out.push('<div class="card law-card eg"><h3>' + esc(it.title) + '</h3><p>' + esc(it.text) + '</p></div>');
+      parts.push('<div class="card law-card eg"><h3>' + escapeHtml(it.title) + '</h3><p>' + escapeHtml(it.text) + '</p></div>');
     });
-    out.push('</div></section>');
+    parts.push('</div></section>');
 
-    out.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + esc(h.sourcesTitle) + '</h2>');
-    out.push('<p class="section-lead">' + esc(h.sourcesNote) + '</p><div class="card"><ul class="src-list">');
+    parts.push('<section class="block"><h2 class="section-title"><span class="bar"></span>' + escapeHtml(h.sourcesTitle) + '</h2>');
+    parts.push('<p class="section-lead">' + escapeHtml(h.sourcesNote) + '</p><div class="card"><ul class="src-list">');
     h.sources.forEach(function (it) {
-      out.push('<li><a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.label) + '</a></li>');
+      parts.push('<li><a href="' + escapeHtml(it.url) + '" target="_blank" rel="noopener">' + escapeHtml(it.label) + '</a></li>');
     });
-    out.push('</ul></div></section>');
+    parts.push('</ul></div></section>');
 
-    out.push('</div>');
-    return out.join("");
+    parts.push('</div>');
+    return parts.join("");
   }
 
-  function render() {
-    PALETTE = palette();
-    var route = currentRoute();
+  // الموجّه: يقرأ العنوان ويعرض الصفحة المناسبة، ويطبّق الثيم واللغة.
+  function renderCurrentPage() {
+    PALETTE = buildChartPalette();
+    var route = getCurrentRoute();
     var app = document.getElementById("app");
     var html = "";
 
     switch (route.page) {
-      case "types": html = viewTypes(); break;
-      case "history": html = viewHistory(); break;
-      case "type": html = viewType(route.id); break;
-      case "guide": html = viewGuide(); break;
-      case "report": html = viewReport(); break;
-      case "rights": html = viewRights(); break;
-      case "dashboard": html = viewDashboard(); break;
-      default: html = viewHome();
+      case "types": html = renderTypesPage(); break;
+      case "history": html = renderHistoryPage(); break;
+      case "type": html = renderTypePage(route.id); break;
+      case "guide": html = renderGuidePage(); break;
+      case "report": html = renderReportPage(); break;
+      case "rights": html = renderRightsPage(); break;
+      case "dashboard": html = renderDashboardPage(); break;
+      default: html = renderHomePage();
     }
 
     app.innerHTML = '<div class="fade-in">' + html + '</div>';
-    renderChrome();
+    renderHeaderAndFooter();
 
-    if (route.page === "guide") renderChecklist();
-    if (route.page === "report") { bindForm(); renderSaved(); }
+    if (route.page === "guide") renderGuideChecklist();
+    if (route.page === "report") { attachReportFormHandlers(); renderSavedReports(); }
 
-    document.documentElement.setAttribute("dir", T().dir);
-    document.documentElement.setAttribute("lang", T().lang);
+    document.documentElement.setAttribute("dir", getTexts().dir);
+    document.documentElement.setAttribute("lang", getTexts().lang);
     window.scrollTo(0, 0);
   }
 
-  function toggleLang() {
+  // تبديل اللغة بين العربية والإنجليزية مع حفظ الاختيار.
+  function switchLanguage() {
     state.lang = state.lang === "ar" ? "en" : "ar";
     try { window.localStorage.setItem("cyberaware-lang", state.lang); } catch (e) {}
-    render();
+    renderCurrentPage();
   }
 
-  function go(route) {
+  // الانتقال إلى صفحة أخرى من داخل الكود.
+  function navigateTo(route) {
     location.hash = "#/" + route;
-    render();
+    renderCurrentPage();
   }
 
   window.CyberAware = {
-    go: go,
-    toggleLang: toggleLang,
+    navigateTo: navigateTo,
+    switchLanguage: switchLanguage,
     toggleThemes: function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       state.themeOpen = !state.themeOpen;
-      renderChrome();
+      renderHeaderAndFooter();
     },
     setTheme: function (name) {
       if (THEMES.indexOf(name) < 0) return;
       state.theme = name;
       state.themeOpen = false;
       try { window.localStorage.setItem("cyberaware-theme", name); } catch (e) {}
-      applyTheme();
-      PALETTE = palette();
-      render();
+      applySavedTheme();
+      PALETTE = buildChartPalette();
+      renderCurrentPage();
     },
-    askClear: function () { state.confirmClear = true; renderSaved(); },
+    askClear: function () { state.confirmClear = true; renderSavedReports(); },
     clearReports: function (confirmed) {
       state.confirmClear = false;
       if (confirmed) { try { window.localStorage.removeItem(REPORTS_KEY); } catch (e) {} }
-      renderSaved();
+      renderSavedReports();
     }
   };
 
   document.addEventListener("DOMContentLoaded", function () {
-    applyTheme();
+    applySavedTheme();
     document.addEventListener("click", function (ev) {
       if (state.themeOpen && !(ev.target.closest && ev.target.closest(".theme-wrap"))) {
         state.themeOpen = false;
-        renderChrome();
+        renderHeaderAndFooter();
       }
     });
-    document.documentElement.setAttribute("dir", T().dir);
-    document.documentElement.setAttribute("lang", T().lang);
-    render();
+    document.documentElement.setAttribute("dir", getTexts().dir);
+    document.documentElement.setAttribute("lang", getTexts().lang);
+    renderCurrentPage();
     window.addEventListener("hashchange", render);
   });
 })();
